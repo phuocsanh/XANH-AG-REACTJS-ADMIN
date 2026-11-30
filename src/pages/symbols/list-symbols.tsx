@@ -1,5 +1,15 @@
 import { useState } from "react"
-import { Button, message, Space, Modal, Form, Input, Select, Tag } from "antd"
+import {
+  Button,
+  message,
+  Space,
+  Modal,
+  Form,
+  Input,
+  Select,
+  Tag,
+  TableProps,
+} from "antd"
 import { PlusOutlined } from "@ant-design/icons"
 import { CreateSymbolDto, UpdateSymbolDto } from "../../models/symbol.model"
 import DataTable from "../../components/common/data-table"
@@ -17,6 +27,7 @@ import {
 } from "../../models/symbol.model"
 import { BASE_STATUS } from "@/constant/base-status"
 import { BaseStatus } from "@/constant/base-status"
+import { useDebounceState } from "@/hooks/use-debounce-state"
 
 const { Option } = Select
 
@@ -32,8 +43,20 @@ const ListSymbols = () => {
   )
   const [form] = Form.useForm<SymbolFormData>()
 
-  // Sử dụng React Query hook để lấy danh sách ký hiệu
-  const { data: symbols, isLoading } = useSymbolsQuery()
+  // State phân trang / tìm kiếm / sắp xếp phía server
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [sort, setSort] = useState<string | undefined>(undefined)
+  // Từ khóa tìm kiếm có debounce để tránh gọi API liên tục khi đang gõ
+  const [keyword, setKeyword] = useDebounceState<string>("", 400)
+
+  // Sử dụng React Query hook để lấy danh sách ký hiệu (phân trang phía server)
+  const { data: symbols, isLoading, isFetching } = useSymbolsQuery({
+    page: currentPage,
+    limit: pageSize,
+    keyword: keyword || undefined,
+    sort,
+  })
 
   // Mutation hooks
   const deleteSymbolMutation = useDeleteSymbolMutation()
@@ -41,12 +64,38 @@ const ListSymbols = () => {
   const updateSymbolMutation = useUpdateSymbolMutation()
 
   // Chuyển đổi dữ liệu từ API thành format phù hợp với table
-  // Không cần chuyển đổi thành PaginationData nữa
   const symbolRows: SymbolRecord[] = (symbols?.data?.items || []).map(
     (symbol: Symbol) => ({
       ...symbol,
     })
   )
+
+  // Tổng số bản ghi trên server (dùng cho phân trang)
+  const totalSymbols = symbols?.data?.total || 0
+
+  // Xử lý đổi trang / đổi số dòng mỗi trang / sắp xếp
+  const handleTableChange: TableProps<SymbolRecord>["onChange"] = (
+    pagination,
+    _filters,
+    sorter
+  ) => {
+    setCurrentPage(pagination.current || 1)
+    setPageSize(pagination.pageSize || 10)
+
+    const singleSorter = Array.isArray(sorter) ? sorter[0] : sorter
+    if (singleSorter?.field && singleSorter?.order) {
+      const order = singleSorter.order === "ascend" ? "ASC" : "DESC"
+      setSort(`${String(singleSorter.field)}:${order}`)
+    } else {
+      setSort(undefined)
+    }
+  }
+
+  // Xử lý tìm kiếm phía server: đổi từ khóa thì quay về trang 1
+  const handleSearchChange = (value: string) => {
+    setCurrentPage(1)
+    setKeyword(value)
+  }
 
   // Xử lý thêm mới ký hiệu
   const handleAdd = () => {
@@ -195,23 +244,28 @@ const ListSymbols = () => {
               },
               {
                 title: "Ngày tạo",
-                dataIndex: "createdAt",
-                key: "createdAt",
+                dataIndex: "created_at",
+                key: "created_at",
                 render: (date: string) =>
                   date ? new Date(date).toLocaleDateString("vi-VN") : "N/A",
               },
             ]}
             data={symbolRows}
-            loading={isLoading}
+            loading={isLoading || isFetching}
             showSearch={true}
-            scroll={{ x: "100%" }}
             searchPlaceholder='Tìm kiếm ký hiệu...'
-            searchableColumns={["symbolCode", "symbolName", "description"]}
+            // Tìm kiếm phía server: DataTable đẩy từ khóa ra ngoài, không tự lọc
+            serverSideSearch={true}
+            onSearchChange={handleSearchChange}
+            scroll={{ x: "100%" }}
+            onChange={handleTableChange}
             onEdit={handleEdit}
             onDelete={handleDelete}
             onView={handleEdit}
             paginationConfig={{
-              pageSize: 10,
+              current: currentPage,
+              pageSize: pageSize,
+              total: totalSymbols,
               showSizeChanger: true,
               showQuickJumper: true,
               showTotal: (total, range) =>

@@ -6,10 +6,9 @@ import {
   Symbol,
   CreateSymbolDto,
   UpdateSymbolDto,
-  SymbolListParams, // Keep this import as it might be used elsewhere or was part of the original context
 } from "@/models/symbol.model"
 import { handleApiError } from "@/utils/error-handler"
-import { usePaginationQuery } from "@/hooks/use-pagination-query"
+import { PaginationResponse } from "@/models/pagination"
 
 // Query keys
 export const symbolKeys = {
@@ -22,38 +21,64 @@ export const symbolKeys = {
 }
 
 /**
- * Hook lấy danh sách ký hiệu (POST /symbols/search)
+ * Cấu trúc response thực tế của POST /symbols/search:
+ * { success, data: Symbol[], meta, pagination: { total, page, limit, totalPages } }
+ */
+interface SymbolSearchResponse {
+  data: Symbol[]
+  total?: number
+  page?: number
+  limit?: number
+  pagination?: {
+    total: number
+    page: number
+    limit: number
+    totalPages: number
+  }
+}
+
+/**
+ * Hook lấy danh sách ký hiệu có phân trang và tìm kiếm phía server (POST /symbols/search)
+ * @param params - Tham số: page, limit, keyword, sort ("field:ASC|DESC"), status...
  */
 export const useSymbolsQuery = (params?: Record<string, unknown>) => {
-  const page = (params?.page as number) || 1
-  const limit = (params?.limit as number) || 10
+  const page = Number(params?.page) || 1
+  const limit = Number(params?.limit) || 10
 
-  return useQuery({
-    queryKey: symbolKeys.list(params || {}),
+  // Bỏ các tham số rỗng để không gửi keyword/sort rỗng lên server
+  const body: Record<string, unknown> = { ...params, page, limit }
+  Object.keys(body).forEach((key) => {
+    const value = body[key]
+    if (value === undefined || value === null || value === "") delete body[key]
+  })
+
+  return useQuery<PaginationResponse<Symbol>>({
+    queryKey: symbolKeys.list(body),
     queryFn: async () => {
-      const response = await api.postRaw<{data: Symbol[]
-        total: number
-        page: number
-        limit: number
-        pagination?: any
-      }>('/symbols/search', {
-        page,
-        limit,
-      })
+      const response = await api.postRaw<SymbolSearchResponse>(
+        "/symbols/search",
+        body
+      )
+
+      const pagination = response.pagination
+      const total = pagination?.total ?? response.total ?? 0
+      const currentPage = pagination?.page ?? response.page ?? page
+      const currentLimit = pagination?.limit ?? response.limit ?? limit
 
       return {
         data: {
-          items: response.data,
-          total: response.pagination?.total ?? response.total,
-          page: response.pagination?.page ?? response.page,
-          limit: response.pagination?.limit ?? response.limit,
-          total_pages: Math.ceil((response.pagination?.total ?? response.total ?? 0) / (response.pagination?.limit ?? response.limit ?? 10)),
-          has_next: (response.pagination?.page ?? response.page ?? 1) * (response.pagination?.limit ?? response.limit ?? 10) < (response.pagination?.total ?? response.total ?? 0),
-          has_prev: response.page > 1,
+          items: response.data || [],
+          total,
+          page: currentPage,
+          limit: currentLimit,
+          total_pages:
+            pagination?.totalPages ?? Math.ceil(total / currentLimit),
+          has_next: currentPage * currentLimit < total,
+          has_prev: currentPage > 1,
         },
         status: 200,
-        message: 'Success',
-        success: true
+        message: "Success",
+        success: true,
       }
     },
     refetchOnMount: true,

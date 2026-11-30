@@ -77,6 +77,10 @@ interface DataTableProps<T = Record<string, unknown>> extends Omit<
   showSearch?: boolean
   searchPlaceholder?: string
   searchableColumns?: string[] // Các column có thể search
+  // Tìm kiếm phía server: component KHÔNG tự lọc dữ liệu mà đẩy từ khóa ra ngoài
+  // qua onSearchChange để trang gọi API. Mặc định false = lọc client như cũ.
+  serverSideSearch?: boolean
+  onSearchChange?: (value: string) => void
   // Tính năng filter
   showFilters?: boolean
   columnFilters?: ColumnFilter[]
@@ -127,6 +131,8 @@ const DataTable = <T extends object>({
   showSearch = false,
   searchPlaceholder = "Tìm kiếm...",
   searchableColumns = [],
+  serverSideSearch = false,
+  onSearchChange,
   showFilters = false,
   columnFilters = [],
   showColumnVisibility = false,
@@ -152,6 +158,16 @@ const DataTable = <T extends object>({
   const [filterValues, setFilterValues] = useState<
     Record<string, string | number | undefined>
   >({})
+
+  // Cảnh báo khi bật tìm kiếm phía server nhưng quên truyền tổng số bản ghi:
+  // thiếu total thì Table tự lấy số dòng của 1 trang và phân trang sẽ sai
+  React.useEffect(() => {
+    if (serverSideSearch && paginationConfig?.total === undefined) {
+      console.warn(
+        "[DataTable] serverSideSearch cần truyền paginationConfig.total để phân trang chính xác",
+      )
+    }
+  }, [serverSideSearch, paginationConfig?.total])
 
   // Dùng để giả lập double click trên mobile
   const lastClickRef = React.useRef<{ time: number; record: T } | null>(null)
@@ -248,8 +264,8 @@ const DataTable = <T extends object>({
   const filteredData = useMemo(() => {
     let filtered = [...data]
 
-    // Áp dụng search
-    if (searchText && searchableColumns.length > 0) {
+    // Áp dụng search (chỉ khi lọc phía client, nếu serverSideSearch thì server đã lọc)
+    if (!serverSideSearch && searchText && searchableColumns.length > 0) {
       filtered = filtered.filter((item) =>
         searchableColumns.some((column) => {
           const value = (item as Record<string, unknown>)[column]
@@ -272,7 +288,7 @@ const DataTable = <T extends object>({
     })
 
     return filtered
-  }, [data, searchText, searchableColumns, filterValues])
+  }, [data, searchText, searchableColumns, filterValues, serverSideSearch])
 
   // Tạo default action buttons
   const defaultActionButtons: ActionButton<T>[] = []
@@ -521,7 +537,12 @@ const DataTable = <T extends object>({
                 allowClear
                 style={{ width: 300 }}
                 value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value
+                  setSearchText(value)
+                  // Đẩy từ khóa ra ngoài để trang tự gọi API khi tìm kiếm phía server
+                  onSearchChange?.(value)
+                }}
                 prefix={<SearchOutlined />}
               />
             )}
