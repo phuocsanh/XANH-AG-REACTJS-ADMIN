@@ -908,6 +908,10 @@ body {
   margin-bottom: 8px !important; 
 }
 
+.product-form .ant-form-item.product-unit-conversion-select {
+  margin-bottom: 0 !important;
+}
+
 /* Reduce spacing between label and input */
 .product-form .ant-form-item-label {
   padding-bottom: 2px !important;

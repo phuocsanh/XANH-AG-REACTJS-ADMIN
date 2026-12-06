@@ -1686,7 +1686,7 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
                           name='average_cost_price'
                           control={control}
                           label={
-                            <div className='flex min-h-[52px] justify-between items-end w-full'>
+                            <div className='flex min-h-0 justify-between items-end w-full md:min-h-[72px]'>
                               <span>
                                 Giá nhập trung bình tham khảo (VNĐ){" "}
                                 <Typography.Text
@@ -1714,7 +1714,7 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
                           name='costing_method'
                           control={control}
                           label={
-                            <div className='flex min-h-[52px] items-end'>
+                            <div className='flex min-h-0 items-end md:min-h-[72px]'>
                               Cách chốt giá vốn khi bán
                             </div>
                           }
@@ -1849,7 +1849,11 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
                         <FormComboBox
                           name='status'
                           control={control}
-                          label='Trạng thái'
+                          label={
+                            <div className='flex min-h-0 items-end md:min-h-[52px]'>
+                              Trạng thái
+                            </div>
+                          }
                           placeholder='Chọn trạng thái'
                           options={BASE_STATUS.map((status) => ({
                             label: status.label,
@@ -1864,7 +1868,7 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
                           name='taxable_quantity_stock'
                           control={control}
                           label={
-                            <div className='flex justify-between items-center w-full'>
+                            <div className='flex min-h-0 justify-between items-end w-full md:min-h-[52px]'>
                               <span>
                                 SL tồn khai thuế{" "}
                                 <Typography.Text

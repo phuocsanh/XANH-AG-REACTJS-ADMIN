@@ -184,7 +184,7 @@ const ProductUnitConversionTable: React.FC<ProductUnitConversionTableProps> = ({
                                     placeholder="..."
                                     options={conversionUnitOptions}
                                     variant="borderless"
-                                    className="font-bold text-blue-600 w-full text-sm mb-0"
+                                    className="product-unit-conversion-select font-bold text-blue-600 w-full text-sm mb-0"
                                     style={{ marginBottom: 0 }}
                                     inputStyle={{ height: '32px', border: 'none', boxShadow: 'none' }}
                                 />
@@ -235,7 +235,7 @@ const ProductUnitConversionTable: React.FC<ProductUnitConversionTableProps> = ({
                                     control={control}
                                     placeholder="..."
                                     options={conversionUnitOptions}
-                                    className="w-full mb-0"
+                                    className="product-unit-conversion-select w-full mb-0"
                                     style={{ width: '100%', marginBottom: 0 }}
                                     inputStyle={{ height: '32px' }}
                                 />
