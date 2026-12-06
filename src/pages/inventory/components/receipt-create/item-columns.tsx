@@ -115,15 +115,17 @@ const useItemColumns = ({
                               setValue(`items.${index}.scientific_name`, selectedOpt.name)
                             }
                             
-                            // Tìm đơn vị nhập hàng mặc định
+                            // Phiếu nhập mặc định dùng đơn vị cơ sở của sản phẩm
                             const conversions = selectedOpt.unit_conversions || [];
-                            const purchaseConv = conversions.find((c: any) => c.is_purchase_unit);
-                            const unitId = purchaseConv ? purchaseConv.unit_id : selectedOpt.unit_id;
-                            const factor = purchaseConv ? Number(purchaseConv.conversion_factor) : 1;
+                            const baseConv = conversions.find((c: any) => c.is_base_unit);
+                            const unitId = baseConv ? baseConv.unit_id : selectedOpt.unit_id;
+                            const factor = 1;
                             
-                            const unitName = purchaseConv 
-                              ? (purchaseConv.is_base_unit ? (purchaseConv.unit?.name || purchaseConv.unit_name) : `${purchaseConv.unit?.name || purchaseConv.unit_name} (${factor})`)
-                              : (selectedOpt.unit?.name || selectedOpt.unit_name || "");
+                            const unitName = baseConv?.unit?.name
+                              || baseConv?.unit_name
+                              || selectedOpt.unit?.name
+                              || selectedOpt.unit_name
+                              || "";
 
                             setValue(`items.${index}.unit_name`, unitName)
                             setValue(`items.${index}.unit_id`, unitId)
