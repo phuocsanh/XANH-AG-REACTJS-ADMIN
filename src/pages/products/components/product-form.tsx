@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react"
+import type { Dayjs } from "dayjs"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { useNavigate, useLocation } from "react-router-dom"
 import {
@@ -11,6 +12,13 @@ import {
   Card,
   Popover,
   Checkbox,
+  DatePicker,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
 } from "antd"
 import {
   SaveOutlined,
@@ -70,6 +78,14 @@ import ImageStudio from "@/components/image-studio/image-studio"
 import { useUploadImageMutation } from "@/queries/upload"
 import { UploadType } from "@/services/upload.service"
 import api from "@/utils/api"
+import { hasPermission } from "@/utils/permission"
+import { useAppStore } from "@/stores/store"
+import { useSeasonsQuery } from "@/queries/season"
+import {
+  ProductRewardSyncPreview,
+  useApplyProductRewardSync,
+  usePreviewProductRewardSync,
+} from "@/queries/product"
 import ProductUnitConversionTable from "./ProductUnitConversionTable"
 import ProductBOMTable from "./ProductBOMTable"
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react"
@@ -411,14 +427,27 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
   // State cho AI Image Studio
   const [studioVisible, setStudioVisible] = useState(false)
   const [adjustModalVisible, setAdjustModalVisible] = useState(false)
+  const [rewardSyncModalVisible, setRewardSyncModalVisible] = useState(false)
+  const [rewardSyncSeasonId, setRewardSyncSeasonId] = useState<number>()
+  const [rewardSyncDateRange, setRewardSyncDateRange] = useState<
+    [Dayjs | null, Dayjs | null] | null
+  >(null)
+  const [rewardSyncReason, setRewardSyncReason] = useState("")
+  const [rewardSyncPreview, setRewardSyncPreview] = useState<ProductRewardSyncPreview | null>(null)
   const [isSubmitSuccess, setIsSubmitSuccess] = useState(false) // State để đánh dấu đã submit thành công
   const [generatingWebName, setGeneratingWebName] = useState(false) // AI generate web name loading
   const uploadMutation = useUploadImageMutation()
+  const previewRewardSyncMutation = usePreviewProductRewardSync()
+  const applyRewardSyncMutation = useApplyProductRewardSync()
+  const currentUser = useAppStore((state) => state.userInfo)
+  const canSyncRewardPolicy = hasPermission(currentUser, "sales:manage")
+  const rewardSyncSeasonsQuery = useSeasonsQuery({ page: 1, limit: 200 })
 
   // Watch form values
   const watchedName = watch("name")
   const watchedTradeName = watch("trade_name")
   const watchedQuantity = watch("quantity") || 0
+  const watchedExcludeFromReward = watch("exclude_from_reward")
 
   // Xác định ID sản phẩm để sử dụng từ props
   const currentProductId = productId ? parseInt(productId) : 0
@@ -498,6 +527,82 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
       : description !== "" ||
         (notes !== "" && notes !== "<p></p>") ||
         (mechanism !== "" && mechanism !== "<p></p>"))
+
+  const savedExcludeFromReward = productItemData?.exclude_from_reward === true
+  const hasUnsavedRewardPolicyChange =
+    watchedExcludeFromReward !== savedExcludeFromReward
+  const rewardSyncFilter = () => ({
+    product_id: currentProductId,
+    exclude_from_reward: savedExcludeFromReward,
+    ...(rewardSyncSeasonId ? { season_id: rewardSyncSeasonId } : {}),
+    ...(rewardSyncDateRange?.[0]
+      ? { from_date: rewardSyncDateRange[0].format("YYYY-MM-DD") }
+      : {}),
+    ...(rewardSyncDateRange?.[1]
+      ? { to_date: rewardSyncDateRange[1].format("YYYY-MM-DD") }
+      : {}),
+  })
+
+  const handlePreviewRewardSync = async () => {
+    if (
+      !rewardSyncSeasonId &&
+      (!rewardSyncDateRange?.[0] || !rewardSyncDateRange?.[1])
+    ) {
+      message.warning("Vui lòng chọn mùa vụ hoặc khoảng ngày bán để xem trước.")
+      return
+    }
+    try {
+      const preview = await previewRewardSyncMutation.mutateAsync(rewardSyncFilter())
+      setRewardSyncPreview(preview)
+    } catch (error) {
+      console.error("Không thể xem trước đồng bộ tích lũy:", error)
+      message.error(error instanceof Error ? error.message : "Không thể xem trước đồng bộ tích lũy.")
+    }
+  }
+
+  const handleApplyRewardSync = async () => {
+    if (!rewardSyncPreview || rewardSyncReason.trim().length < 5) return
+    try {
+      const result = await applyRewardSyncMutation.mutateAsync({
+        ...rewardSyncFilter(),
+        invoice_ids: rewardSyncPreview.invoice_ids,
+        preview_signature: rewardSyncPreview.preview_signature,
+        reason: rewardSyncReason.trim(),
+      })
+      message.success(
+        `Đã đồng bộ ${result.updated_item_count} dòng hàng trên ${result.invoice_count} hóa đơn. Mã đối soát: ${result.adjustment_id}`,
+      )
+      setRewardSyncModalVisible(false)
+      setRewardSyncPreview(null)
+      setRewardSyncReason("")
+    } catch (error) {
+      console.error("Không thể áp dụng đồng bộ tích lũy:", error)
+      message.error(error instanceof Error ? error.message : "Không thể áp dụng đồng bộ tích lũy.")
+    }
+  }
+
+  const rewardSyncInvoiceColumns = [
+    { title: "Mã HĐ", dataIndex: "invoice_code", key: "invoice_code", fixed: "left" as const },
+    {
+      title: "Ngày bán",
+      dataIndex: "sale_date",
+      key: "sale_date",
+      render: (value: string) => new Date(value).toLocaleDateString("vi-VN"),
+    },
+    { title: "Khách hàng", dataIndex: "customer_name", key: "customer_name" },
+    {
+      title: "Tiền dòng hàng",
+      dataIndex: "product_line_value",
+      key: "product_line_value",
+      render: (value: number) => `${Number(value).toLocaleString("vi-VN")} đ`,
+    },
+    {
+      title: "Delta",
+      dataIndex: "delta",
+      key: "delta",
+      render: (value: number) => <Tag color={value < 0 ? "red" : value > 0 ? "green" : "default"}>{Number(value).toLocaleString("vi-VN")} đ</Tag>,
+    },
+  ]
 
   const { confirmExit } = useFormGuard(isFormDirty && !isSubmitSuccess)
 
@@ -1799,6 +1904,28 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
                           Tiền bán sản phẩm này không được cộng vào tích lũy quà
                           của khách khi thanh toán hóa đơn hoặc công nợ.
                         </Typography.Paragraph>
+                        {isEdit && canSyncRewardPolicy && (
+                          <div className='mt-3'>
+                            <Button
+                              size='small'
+                              disabled={!productItemData || hasUnsavedRewardPolicyChange}
+                              onClick={() => {
+                                setRewardSyncPreview(null)
+                                setRewardSyncReason("")
+                                setRewardSyncSeasonId(undefined)
+                                setRewardSyncDateRange(null)
+                                setRewardSyncModalVisible(true)
+                              }}
+                            >
+                              Đồng bộ chính sách này cho hóa đơn đã bán
+                            </Button>
+                            {hasUnsavedRewardPolicyChange && (
+                              <Typography.Text type='secondary' className='ml-2 text-xs'>
+                                Lưu cờ tích lũy trước khi đồng bộ hóa đơn cũ.
+                              </Typography.Text>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {/* Bán trên Web và Hiển thị giá trên Web - nằm cạnh nhau (2 cột) */}
@@ -1988,6 +2115,164 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
           </div>
         </div>
       </Card>
+
+      <Modal
+        title='Đồng bộ chính sách tích lũy cho hóa đơn đã bán'
+        open={rewardSyncModalVisible}
+        width={1000}
+        onCancel={() => setRewardSyncModalVisible(false)}
+        footer={[
+          <Button key='close' onClick={() => setRewardSyncModalVisible(false)}>
+            Đóng
+          </Button>,
+          <Button
+            key='preview'
+            loading={previewRewardSyncMutation.isPending}
+            onClick={handlePreviewRewardSync}
+          >
+            Xem trước
+          </Button>,
+          <Button
+            key='apply'
+            type='primary'
+            danger
+            loading={applyRewardSyncMutation.isPending}
+            disabled={
+              !rewardSyncPreview ||
+              rewardSyncPreview.blockers.length > 0 ||
+              rewardSyncReason.trim().length < 5
+            }
+            onClick={handleApplyRewardSync}
+          >
+            Áp dụng đồng bộ
+          </Button>,
+        ]}
+      >
+        <Alert
+          className='mb-4'
+          type='info'
+          showIcon
+          message={
+            <span>
+              Chính sách đích: <Tag color={savedExcludeFromReward ? 'red' : 'green'}>
+                {savedExcludeFromReward ? 'Không tính tích lũy' : 'Có tính tích lũy'}
+              </Tag>
+            </span>
+          }
+          description='Chọn mùa vụ hoặc khoảng ngày để xem trước. Hệ thống sẽ chặn áp dụng nếu phát hiện quà đã tặng, lịch sử xóa tích lũy hoặc dữ liệu cần đối soát.'
+        />
+        <Space wrap className='mb-4'>
+          <Select
+            allowClear
+            placeholder='Chọn mùa vụ'
+            style={{ minWidth: 250 }}
+            value={rewardSyncSeasonId}
+            onChange={(value) => {
+              setRewardSyncSeasonId(value)
+              setRewardSyncDateRange(null)
+              setRewardSyncPreview(null)
+            }}
+            options={(rewardSyncSeasonsQuery.data?.data.items ?? []).map((season) => ({
+              value: season.id,
+              label: season.name,
+            }))}
+          />
+          <DatePicker
+            allowClear
+            placeholder='Từ ngày'
+            value={rewardSyncDateRange?.[0] ?? null}
+            disabledDate={(date) =>
+              Boolean(rewardSyncDateRange?.[1] && date.isAfter(rewardSyncDateRange[1], 'day'))
+            }
+            onChange={(date) => {
+              setRewardSyncSeasonId(undefined)
+              setRewardSyncPreview(null)
+              setRewardSyncDateRange((current) => {
+                const next: [Dayjs | null, Dayjs | null] = current
+                  ? [...current]
+                  : [null, null]
+                next[0] = date
+                return next[0] || next[1] ? next : null
+              })
+            }}
+          />
+          <DatePicker
+            allowClear
+            placeholder='Đến ngày'
+            value={rewardSyncDateRange?.[1] ?? null}
+            disabledDate={(date) =>
+              Boolean(rewardSyncDateRange?.[0] && date.isBefore(rewardSyncDateRange[0], 'day'))
+            }
+            onChange={(date) => {
+              setRewardSyncSeasonId(undefined)
+              setRewardSyncPreview(null)
+              setRewardSyncDateRange((current) => {
+                const next: [Dayjs | null, Dayjs | null] = current
+                  ? [...current]
+                  : [null, null]
+                next[1] = date
+                return next[0] || next[1] ? next : null
+              })
+            }}
+          />
+        </Space>
+
+        {rewardSyncPreview && (
+          <>
+            {rewardSyncPreview.blockers.length > 0 && (
+              <Alert
+                className='mb-4'
+                type='error'
+                showIcon
+                message='Cần đối soát trước khi áp dụng'
+                description={
+                  <ul className='mb-0 list-disc pl-5'>
+                    {rewardSyncPreview.blockers.map((blocker, index) => (
+                      <li key={`${blocker.code}-${blocker.invoice_id ?? blocker.customer_id}-${index}`}>
+                        {blocker.message}
+                      </li>
+                    ))}
+                  </ul>
+                }
+              />
+            )}
+            <Typography.Text strong>
+              {rewardSyncPreview.invoice_count} hóa đơn trong phạm vi · {rewardSyncPreview.rows.length} dòng được đối soát
+            </Typography.Text>
+            <Table
+              className='mt-2'
+              rowKey='invoice_id'
+              size='small'
+              scroll={{ x: 850 }}
+              pagination={{ pageSize: 5 }}
+              dataSource={rewardSyncPreview.rows}
+              columns={rewardSyncInvoiceColumns}
+            />
+            <Table
+              className='mt-4'
+              rowKey='customer_id'
+              size='small'
+              pagination={false}
+              dataSource={rewardSyncPreview.customers}
+              columns={[
+                { title: 'Khách hàng', dataIndex: 'customer_name', key: 'customer_name' },
+                { title: 'Delta', dataIndex: 'delta', key: 'delta', render: (value: number) => `${Number(value).toLocaleString('vi-VN')} đ` },
+                { title: 'Tích lũy trước', dataIndex: 'pending_before', key: 'pending_before', render: (value: number) => `${Number(value).toLocaleString('vi-VN')} đ` },
+                { title: 'Tích lũy sau', dataIndex: 'pending_after', key: 'pending_after', render: (value: number) => `${Number(value).toLocaleString('vi-VN')} đ` },
+              ]}
+            />
+            <Input.TextArea
+              className='mt-4'
+              rows={2}
+              maxLength={500}
+              showCount
+              placeholder='Lý do điều chỉnh (bắt buộc, tối thiểu 5 ký tự)'
+              value={rewardSyncReason}
+              onChange={(event) => setRewardSyncReason(event.target.value)}
+            />
+          </>
+        )}
+      </Modal>
 
       {/* Modal điều chỉnh tồn kho */}
       {isEdit && productItemData && (

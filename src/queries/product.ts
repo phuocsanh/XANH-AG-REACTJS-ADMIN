@@ -26,6 +26,74 @@ export const productKeys = {
   multiple: (ids: number[]) => [...productKeys.all, "multiple", ids] as const,
 }
 
+export interface ProductRewardSyncFilter extends Record<string, unknown> {
+  product_id: number
+  exclude_from_reward: boolean
+  season_id?: number
+  from_date?: string
+  to_date?: string
+  invoice_ids?: number[]
+}
+
+export interface ProductRewardSyncPreview {
+  product_id: number
+  product_name: string
+  exclude_from_reward: boolean
+  invoice_ids: number[]
+  invoice_count: number
+  rows: Array<{
+    invoice_id: number
+    invoice_code: string
+    sale_date: string
+    status: string
+    customer_id: number | null
+    customer_name: string
+    paid_amount: number
+    product_line_value: number
+    returns_count: number
+    accumulated_before: number
+    calculated_before: number
+    accumulated_after: number
+    delta: number
+  }>
+  customers: Array<{
+    customer_id: number
+    customer_name: string
+    invoice_count: number
+    pending_before: number
+    delta: number
+    pending_after: number
+    total_before: number
+    total_after: number
+  }>
+  blockers: Array<{ code: string; invoice_id?: number; customer_id?: number; message: string }>
+  preview_signature: string
+}
+
+export const usePreviewProductRewardSync = () => useMutation({
+  mutationFn: (filter: ProductRewardSyncFilter) =>
+    api.postRaw<ProductRewardSyncPreview>(
+      "/customer-rewards/sync-product-exclusion/preview",
+      filter,
+    ),
+})
+
+export const useApplyProductRewardSync = () => useMutation({
+  mutationFn: (data: ProductRewardSyncFilter & { reason: string; preview_signature: string }) =>
+    api.postRaw<{
+      success: boolean
+      adjustment_id: number
+      invoice_count: number
+      updated_item_count: number
+    }>("/customer-rewards/sync-product-exclusion/apply", data),
+  onSuccess: async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["customer-rewards"] }),
+      queryClient.invalidateQueries({ queryKey: productKeys.all }),
+    ])
+  },
+})
+
 // Interface cho API response theo đúng format của ComboBox
 export interface ProductSearchResponse {
   data: Array<any>
