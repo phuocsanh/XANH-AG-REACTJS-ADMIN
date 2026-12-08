@@ -439,42 +439,80 @@ const TaxRevenueReportPage: React.FC = () => {
                   key: 'daily-revenue',
                   label: 'Doanh thu theo ngày',
                   children: (
-                    <Table
-                      className="mt-4"
-                      rowKey="date"
-                      dataSource={dailyRevenue}
-                      pagination={{ pageSize: 20, showSizeChanger: true }}
-                      locale={{ emptyText: 'Không có doanh thu trong khoảng thời gian đã chọn' }}
-                      columns={[
-                        {
-                          title: 'Ngày bán',
-                          dataIndex: 'date',
-                          key: 'date',
-                          render: (date: string) => dayjs(date).format('DD/MM/YYYY'),
-                        },
-                        {
-                          title: 'Mô tả',
-                          key: 'description',
-                          render: () => 'Doanh thu bán hàng',
-                        },
-                        {
-                          title: 'Doanh thu bán hàng',
-                          dataIndex: 'total',
-                          key: 'total',
-                          align: 'right',
-                          render: (amount: number) => <Text strong className="text-emerald-700">{formatMoney(amount)}</Text>,
-                        },
-                      ]}
-                      summary={() => (
-                        <Table.Summary.Row>
-                          <Table.Summary.Cell index={0}><Text strong>Tổng cộng</Text></Table.Summary.Cell>
-                          <Table.Summary.Cell index={1} />
-                          <Table.Summary.Cell index={2} align="right">
-                            <Text strong className="text-emerald-700">{formatMoney(dailyRevenue.reduce((sum, row) => sum + row.total, 0))}</Text>
-                          </Table.Summary.Cell>
-                        </Table.Summary.Row>
-                      )}
-                    />
+                    <>
+                      <div className="flex justify-end mt-4">
+                        <ExportExcelButton
+                          label="Xuất Excel doanh thu ngày"
+                          fileName={`Doanh-thu-theo-ngay-${startDate}-den-${endDate}`}
+                          sheetName="Doanh thu theo ngày"
+                          data={[
+                            ...dailyRevenue,
+                            {
+                              isSummary: true,
+                              total: dailyRevenue.reduce((sum, row) => sum + row.total, 0),
+                            },
+                          ]}
+                          columns={[
+                            {
+                              key: 'date',
+                              header: 'Ngày bán',
+                              value: (record) => record.isSummary ? '' : record.date,
+                              excelType: 'date',
+                              minWidth: 14,
+                            },
+                            {
+                              key: 'description',
+                              header: 'Mô tả',
+                              value: (record) => record.isSummary ? 'TỔNG CỘNG' : 'Doanh thu bán hàng',
+                              minWidth: 24,
+                            },
+                            {
+                              key: 'total',
+                              header: 'Doanh thu bán hàng',
+                              value: (record) => record.total,
+                              excelType: 'currency',
+                              minWidth: 22,
+                            },
+                          ]}
+                        />
+                      </div>
+                      <Table
+                        className="mt-4"
+                        rowKey="date"
+                        dataSource={dailyRevenue}
+                        pagination={{ pageSize: 20, showSizeChanger: true }}
+                        locale={{ emptyText: 'Không có doanh thu trong khoảng thời gian đã chọn' }}
+                        columns={[
+                          {
+                            title: 'Ngày bán',
+                            dataIndex: 'date',
+                            key: 'date',
+                            render: (date: string) => dayjs(date).format('DD/MM/YYYY'),
+                          },
+                          {
+                            title: 'Mô tả',
+                            key: 'description',
+                            render: () => 'Doanh thu bán hàng',
+                          },
+                          {
+                            title: 'Doanh thu bán hàng',
+                            dataIndex: 'total',
+                            key: 'total',
+                            align: 'right',
+                            render: (amount: number) => <Text strong className="text-emerald-700">{formatMoney(amount)}</Text>,
+                          },
+                        ]}
+                        summary={() => (
+                          <Table.Summary.Row>
+                            <Table.Summary.Cell index={0}><Text strong>Tổng cộng</Text></Table.Summary.Cell>
+                            <Table.Summary.Cell index={1} />
+                            <Table.Summary.Cell index={2} align="right">
+                              <Text strong className="text-emerald-700">{formatMoney(dailyRevenue.reduce((sum, row) => sum + row.total, 0))}</Text>
+                            </Table.Summary.Cell>
+                          </Table.Summary.Row>
+                        )}
+                      />
+                    </>
                   ),
                 },
               ]}
