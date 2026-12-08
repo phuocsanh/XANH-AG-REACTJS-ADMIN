@@ -14,9 +14,11 @@ interface InvoiceInfoSectionProps {
   control: Control<SalesInvoiceFormData>;
   setValue: UseFormSetValue<SalesInvoiceFormData>;
   selectedCustomer: any;
+  hasSelectedSeason: boolean;
   seasons: { data?: { items?: Season[] } } | undefined;
   customerRiceCrops: { data?: { items: RiceCrop[] } } | undefined;
   isLoadingRiceCrops: boolean;
+  isRiceCropsError: boolean;
   latestInvoice: SalesInvoice | null;
   conflictWarning: string | null;
   isCheckingConflict: boolean;
@@ -29,9 +31,11 @@ export const InvoiceInfoSection = React.memo<InvoiceInfoSectionProps>(({
   control,
   setValue,
   selectedCustomer,
+  hasSelectedSeason,
   seasons,
   customerRiceCrops,
   isLoadingRiceCrops,
+  isRiceCropsError,
   latestInvoice,
   conflictWarning,
   isCheckingConflict,
@@ -63,13 +67,21 @@ export const InvoiceInfoSection = React.memo<InvoiceInfoSectionProps>(({
         {/* Chọn Ruộng lúa - BẮT BUỘC khi đã chọn khách hàng */}
         {selectedCustomer && (
           <Box sx={{ mt: 2 }}>
-            {isLoadingRiceCrops ? (
+            {!hasSelectedSeason ? (
+              <Alert severity="info">
+                Vui lòng chọn mùa vụ để tìm ruộng lúa của khách hàng này.
+              </Alert>
+            ) : isLoadingRiceCrops ? (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 56 }}>
                 <CircularProgress size={24} />
                 <Typography variant="body2" color="text.secondary">
                   Đang tải Danh sách ruộng lúa...
                 </Typography>
               </Box>
+            ) : isRiceCropsError ? (
+              <Alert severity="error">
+                Không tải được danh sách ruộng lúa. Vui lòng thử lại.
+              </Alert>
             ) : customerRiceCrops?.data?.items && customerRiceCrops.data.items.length > 0 ? (
               <FormComboBox
                 name="rice_crop_id"

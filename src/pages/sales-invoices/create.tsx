@@ -312,7 +312,7 @@ const CreateSalesInvoice = () => {
   const selectedSeasonId = watch('season_id');
   
   // Lấy Ruộng lúa của khách hàng đã chọn VÀ theo mùa vụ đã chọn
-  const { data: customerRiceCrops, isLoading: isLoadingRiceCrops } = useRiceCrops(
+  const { data: customerRiceCrops, isLoading: isLoadingRiceCrops, isError: isRiceCropsError } = useRiceCrops(
     { 
       customer_id: selectedCustomer?.id ? Number(selectedCustomer.id) : undefined, 
       season_id: selectedSeasonId ? Number(selectedSeasonId) : undefined,
@@ -662,11 +662,14 @@ const CreateSalesInvoice = () => {
         setValue('payment_method', 'cash', { shouldValidate: true });
       }
       
-      // ✨ BẮT BUỘC: Reset season và rice crop để người dùng chọn lại
-      setValue('season_id', undefined as any);
+      // Giữ mùa vụ hiện tại, chỉ bỏ ruộng đã chọn vì ruộng phụ thuộc khách hàng.
       setValue('rice_crop_id', undefined);
-      
-      antMessage.info('Vui lòng chọn Mùa vụ và Ruộng lúa cho khách hàng này');
+
+      antMessage.info(
+        getValues('season_id')
+          ? 'Đã giữ nguyên mùa vụ. Vui lòng chọn Ruộng lúa cho khách hàng này'
+          : 'Vui lòng chọn Mùa vụ và Ruộng lúa cho khách hàng này',
+      );
     } else {
       // Khách vãng lai
       setIsGuestCustomer(true);
@@ -1617,9 +1620,11 @@ ${productInfo}`;
                 control={control}
                 setValue={setValue}
                 selectedCustomer={selectedCustomer}
+                hasSelectedSeason={!!selectedSeasonId}
                 seasons={seasons}
                 customerRiceCrops={customerRiceCrops}
                 isLoadingRiceCrops={isLoadingRiceCrops}
+                isRiceCropsError={isRiceCropsError}
                 latestInvoice={latestInvoice}
                 conflictWarning={conflictWarning}
                 isCheckingConflict={isCheckingConflict}
