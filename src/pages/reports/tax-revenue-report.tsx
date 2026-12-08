@@ -9,7 +9,8 @@ import {
   Table,
   Button,
   Segmented,
-  Skeleton
+  Skeleton,
+  Tabs,
 } from 'antd';
 import { DatePicker, ExportExcelButton } from '@/components/common';
 import { 
@@ -91,6 +92,15 @@ const TaxRevenueReportPage: React.FC = () => {
   };
 
   const summary = report?.summary;
+
+  const dailyRevenue = Object.values(
+    (report?.invoices || []).reduce<Record<string, { date: string; total: number }>>((totals, invoice) => {
+      const date = dayjs(invoice.sale_date).format('YYYY-MM-DD');
+      totals[date] ??= { date, total: 0 };
+      totals[date].total += Number(invoice.total_amount || 0);
+      return totals;
+    }, {}),
+  ).sort((a, b) => b.date.localeCompare(a.date));
 
   const { mutate: syncTaxableData, isPending: isSyncing } = useSyncTaxableDataV2Mutation();
 
@@ -354,34 +364,42 @@ const TaxRevenueReportPage: React.FC = () => {
             </Card>
           </div>
 
-          <Card title="Danh sách hóa đơn & Sản phẩm (Kỳ báo cáo)" className="rounded-2xl shadow-sm border-none">
-             <div className="px-4 py-4 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <Segmented
-                      value={taxableFilter}
-                      onChange={(val) => setTaxableFilter(val as any)}
-                      options={[
-                        { label: 'Tất cả', value: 'all' },
-                        { label: 'Có hóa đơn', value: 'yes' },
-                        { label: 'Không hóa đơn', value: 'no' },
-                      ]}
-                    />
-                    <Space>
-                       <Segmented
-                        value={sortBy}
-                        onChange={(val) => setSortBy(val as string)}
-                        options={[
-                          { label: 'Ngày bán', value: 'sale_date' },
-                          { label: 'Thành tiền', value: 'total_amount' },
-                        ]}
-                      />
-                      <Button 
-                        icon={sortOrder === 'DESC' ? <ArrowDownOutlined /> : <ArrowUpOutlined />} 
-                        onClick={() => setSortOrder(sortOrder === 'ASC' ? 'DESC' : 'ASC')}
-                      />
-                    </Space>
-             </div>
-
-             <div className="p-4 space-y-4">
+          <Card className="rounded-2xl shadow-sm border-none">
+            <div className="pb-4 border-b border-gray-100">
+              <Segmented
+                value={taxableFilter}
+                onChange={(val) => setTaxableFilter(val as 'all' | 'yes' | 'no')}
+                options={[
+                  { label: 'Tất cả', value: 'all' },
+                  { label: 'Có hóa đơn', value: 'yes' },
+                  { label: 'Không hóa đơn', value: 'no' },
+                ]}
+              />
+            </div>
+            <Tabs
+              items={[
+                {
+                  key: 'details',
+                  label: 'Chi tiết hóa đơn & sản phẩm',
+                  children: (
+                    <>
+                      <div className="py-4 flex justify-end">
+                        <Space>
+                          <Segmented
+                            value={sortBy}
+                            onChange={(val) => setSortBy(val as string)}
+                            options={[
+                              { label: 'Ngày bán', value: 'sale_date' },
+                              { label: 'Thành tiền', value: 'total_amount' },
+                            ]}
+                          />
+                          <Button
+                            icon={sortOrder === 'DESC' ? <ArrowDownOutlined /> : <ArrowUpOutlined />}
+                            onClick={() => setSortOrder(sortOrder === 'ASC' ? 'DESC' : 'ASC')}
+                          />
+                        </Space>
+                      </div>
+                      <div className="space-y-4">
                 {report.invoices.map((invoice: any) => {
                    const filteredItems = invoice.items.filter((item: any) => {
                       const taxableQty = Number(item.taxable_quantity || 0);
@@ -413,7 +431,48 @@ const TaxRevenueReportPage: React.FC = () => {
                       </div>
                    )
                 })}
-             </div>
+                      </div>
+                    </>
+                  ),
+                },
+                {
+                  key: 'daily-revenue',
+                  label: 'Doanh thu theo ngày',
+                  children: (
+                    <Table
+                      className="mt-4"
+                      rowKey="date"
+                      dataSource={dailyRevenue}
+                      pagination={{ pageSize: 20, showSizeChanger: true }}
+                      locale={{ emptyText: 'Không có doanh thu trong khoảng thời gian đã chọn' }}
+                      columns={[
+                        {
+                          title: 'Ngày bán',
+                          dataIndex: 'date',
+                          key: 'date',
+                          render: (date: string) => dayjs(date).format('DD/MM/YYYY'),
+                        },
+                        {
+                          title: 'Doanh thu bán hàng',
+                          dataIndex: 'total',
+                          key: 'total',
+                          align: 'right',
+                          render: (amount: number) => <Text strong className="text-emerald-700">{formatMoney(amount)}</Text>,
+                        },
+                      ]}
+                      summary={() => (
+                        <Table.Summary.Row>
+                          <Table.Summary.Cell index={0}><Text strong>Tổng cộng</Text></Table.Summary.Cell>
+                          <Table.Summary.Cell index={1} align="right">
+                            <Text strong className="text-emerald-700">{formatMoney(dailyRevenue.reduce((sum, row) => sum + row.total, 0))}</Text>
+                          </Table.Summary.Cell>
+                        </Table.Summary.Row>
+                      )}
+                    />
+                  ),
+                },
+              ]}
+            />
           </Card>
         </div>
       ) : null}
