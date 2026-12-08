@@ -453,6 +453,11 @@ const TaxRevenueReportPage: React.FC = () => {
                           render: (date: string) => dayjs(date).format('DD/MM/YYYY'),
                         },
                         {
+                          title: 'Mô tả',
+                          key: 'description',
+                          render: () => 'Doanh thu bán hàng',
+                        },
+                        {
                           title: 'Doanh thu bán hàng',
                           dataIndex: 'total',
                           key: 'total',
@@ -463,7 +468,8 @@ const TaxRevenueReportPage: React.FC = () => {
                       summary={() => (
                         <Table.Summary.Row>
                           <Table.Summary.Cell index={0}><Text strong>Tổng cộng</Text></Table.Summary.Cell>
-                          <Table.Summary.Cell index={1} align="right">
+                          <Table.Summary.Cell index={1} />
+                          <Table.Summary.Cell index={2} align="right">
                             <Text strong className="text-emerald-700">{formatMoney(dailyRevenue.reduce((sum, row) => sum + row.total, 0))}</Text>
                           </Table.Summary.Cell>
                         </Table.Summary.Row>
