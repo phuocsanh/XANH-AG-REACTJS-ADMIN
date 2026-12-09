@@ -96,8 +96,23 @@ const TaxRevenueReportPage: React.FC = () => {
   const dailyRevenue = Object.values(
     (report?.invoices || []).reduce<Record<string, { date: string; total: number }>>((totals, invoice) => {
       const date = dayjs(invoice.sale_date).format('YYYY-MM-DD');
+      const filteredItems = invoice.items.filter((item) => {
+        const taxableQty = Number(item.taxable_quantity || 0);
+        if (taxableFilter === 'yes') return taxableQty > 0;
+        if (taxableFilter === 'no') return taxableQty === 0;
+        return true;
+      });
+      const dailyAmount = filteredItems.reduce((sum, item) => {
+        const itemAmount = taxableFilter === 'yes'
+          ? item.taxable_total_amount
+          : item.total_price;
+        return sum + Number(itemAmount || 0);
+      }, 0);
+
+      if (dailyAmount === 0) return totals;
+
       totals[date] ??= { date, total: 0 };
-      totals[date].total += Number(invoice.total_amount || 0);
+      totals[date].total += dailyAmount;
       return totals;
     }, {}),
   ).sort((a, b) => b.date.localeCompare(a.date));
