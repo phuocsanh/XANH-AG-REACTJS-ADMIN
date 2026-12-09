@@ -12,6 +12,10 @@ export interface InvoiceItemProfit {
   product_name: string;
   quantity: number;
   unit_price: number;
+  unit_name?: string;              // Đơn vị bán của dòng hàng (Kg, Bao, Chai...)
+  converted_quantity?: number;     // Số lượng theo đơn vị đối ứng (nếu có quy đổi)
+  converted_unit_name?: string;    // Tên đơn vị đối ứng (VD: Bao)
+  converted_unit_price?: number;   // Giá bán theo đơn vị đối ứng
   avg_cost: number;      // Giá vốn trung bình
   cogs: number;          // Cost of Goods Sold (Tổng giá vốn)
   profit: number;        // Lợi nhuận từ sản phẩm này
@@ -85,6 +89,10 @@ export interface TopProductProfit {
   product_name: string;
   quantity_sold: number;
   unit_name?: string;
+  /** Tên đơn vị quy đổi Bao (chỉ có khi sản phẩm khai báo quy đổi Bao) */
+  conversion_unit_name?: string;
+  /** Hệ số quy đổi của đơn vị Bao về đơn vị cơ sở */
+  conversion_factor?: number;
   total_revenue: number;
   total_profit: number;
   margin: number;

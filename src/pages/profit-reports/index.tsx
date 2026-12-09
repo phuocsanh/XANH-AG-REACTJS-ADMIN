@@ -537,12 +537,20 @@ const ProfitReportsPage: React.FC = () => {
                         key: 'quantity_sold', 
                         width: 200,
                         render: (val, record: any) => {
-                          const factor = Number(record.conversion_factor || 50); // Mặc định 50 nếu không có
-                          const bags = factor > 0 ? (val / factor).toLocaleString('vi-VN') : 0;
+                          // Chỉ quy đổi Bao khi sản phẩm thực sự khai báo đơn vị Bao
+                          const unitName = record.unit_name || 'Đơn vị';
+                          const factor = Number(record.conversion_factor || 0);
+                          const conversionUnitName = record.conversion_unit_name || '';
+                          const hasConversion = Boolean(conversionUnitName) && factor > 0;
+                          const convertedQty = hasConversion ? val / factor : 0;
                           return (
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1 }}>
-                              <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.75rem' }}>({bags} Bao)</Typography>
-                              <Typography variant="body2" sx={{ fontWeight: 600 }}>{val.toLocaleString('vi-VN')} Kg</Typography>
+                              {hasConversion && (
+                                <Typography variant="caption" sx={{ color: '#64748b', fontSize: '0.75rem' }}>
+                                  ({convertedQty.toLocaleString('vi-VN')} {conversionUnitName})
+                                </Typography>
+                              )}
+                              <Typography variant="body2" sx={{ fontWeight: 600 }}>{val.toLocaleString('vi-VN')} {unitName}</Typography>
                             </Box>
                           );
                         }
@@ -909,12 +917,19 @@ const ProfitReportsPage: React.FC = () => {
         key: 'quantity',
         width: 180,
         render: (val, record: any) => {
-          const factor = Number(record.conversion_factor || 50);
-          const bags = factor > 0 ? (val / factor).toLocaleString('vi-VN') : 0;
+          // Chỉ hiển thị quy đổi khi dòng hàng có đơn vị đối ứng thực tế
+          const unitName = record.unit_name || 'Đơn vị';
+          const convertedQuantity = Number(record.converted_quantity || 0);
+          const convertedUnitName = record.converted_unit_name || '';
+          const hasConverted = Boolean(convertedUnitName) && convertedQuantity > 0;
           return (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>({bags} Bao)</div>
-              <div style={{ fontWeight: 600 }}>{val.toLocaleString('vi-VN')} {record.unit_name || 'Kg'}</div>
+              {hasConverted && (
+                <div style={{ fontSize: '11px', color: '#64748b' }}>
+                  ({convertedQuantity.toLocaleString('vi-VN')} {convertedUnitName})
+                </div>
+              )}
+              <div style={{ fontWeight: 600 }}>{val.toLocaleString('vi-VN')} {unitName}</div>
             </div>
           );
         }
@@ -925,12 +940,18 @@ const ProfitReportsPage: React.FC = () => {
         key: 'unit_price',
         width: 200,
         render: (val, record: any) => {
-          const factor = Number(record.conversion_factor || 50);
-          const pricePerBao = val * factor;
+          const unitName = record.unit_name || 'Đơn vị';
+          const convertedUnitPrice = Number(record.converted_unit_price || 0);
+          const convertedUnitName = record.converted_unit_name || '';
+          const hasConverted = Boolean(convertedUnitName) && convertedUnitPrice > 0;
           return (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
-              <div style={{ fontSize: '11px', color: '#64748b' }}>({formatCurrency(pricePerBao)}/Bao)</div>
-              <div style={{ fontWeight: 600 }}>{formatCurrency(val)}</div>
+              {hasConverted && (
+                <div style={{ fontSize: '11px', color: '#64748b' }}>
+                  ({formatCurrency(convertedUnitPrice)}/{convertedUnitName})
+                </div>
+              )}
+              <div style={{ fontWeight: 600 }}>{formatCurrency(val)}/{unitName}</div>
             </div>
           );
         },
