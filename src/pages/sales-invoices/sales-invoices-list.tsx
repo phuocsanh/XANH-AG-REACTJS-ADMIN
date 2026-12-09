@@ -25,6 +25,7 @@ import {
   Typography,
   App,
   Popover,
+  Input,
 } from "antd"
 import {
   PlusOutlined,
@@ -76,6 +77,109 @@ const salesInvoiceColumnVisibilityOptions = [
   { label: "Ghi chú", key: "notes" },
   { label: "Thao tác", key: "action" },
 ]
+
+/**
+ * Ô văn bản nhiều dòng cho phép sửa tại chỗ.
+ * Không dùng `Typography.Paragraph editable` của Ant Design vì component đó tự xóa
+ * ký tự xuống dòng (thay \n, \r) và lưu - thoát ngay khi nhấn Enter.
+ * Quy ước tại đây: Enter để xuống dòng, Ctrl/Cmd + Enter hoặc click ra ngoài để lưu, Esc để hủy.
+ */
+const InlineNoteEditor: React.FC<{
+  value?: string | null
+  placeholder: string
+  onSave: (value: string) => void
+  minRows?: number
+  maxRows?: number
+  textClassName?: string
+}> = ({
+  value,
+  placeholder,
+  onSave,
+  minRows = 3,
+  maxRows = 8,
+  textClassName,
+}) => {
+  const [isEditing, setIsEditing] = React.useState(false)
+  const [draft, setDraft] = React.useState(value || "")
+  // Cờ đánh dấu người dùng vừa hủy bằng Esc để không lưu khi blur
+  const cancelledRef = React.useRef(false)
+
+  // Đồng bộ giá trị hiển thị khi dữ liệu hóa đơn được cập nhật từ bên ngoài
+  React.useEffect(() => {
+    if (!isEditing) setDraft(value || "")
+  }, [value, isEditing])
+
+  const handleSave = () => {
+    if (cancelledRef.current) {
+      cancelledRef.current = false
+      return
+    }
+    setIsEditing(false)
+    // Bỏ khoảng trắng/xuống dòng thừa ở đầu - cuối, vẫn giữ xuống dòng bên trong
+    const nextValue = draft.trim()
+    if (nextValue !== (value || "")) {
+      onSave(nextValue)
+    }
+  }
+
+  const handleCancel = () => {
+    cancelledRef.current = true
+    setDraft(value || "")
+    setIsEditing(false)
+  }
+
+  if (!isEditing) {
+    return (
+      <div
+        className='group -mx-1 cursor-text rounded px-1 transition-colors hover:bg-black/5'
+        title='Nhấn để sửa'
+        onClick={() => {
+          cancelledRef.current = false
+          setIsEditing(true)
+        }}
+      >
+        <div className='flex items-start gap-2'>
+          {value ? (
+            <span
+              className={`flex-1 whitespace-pre-wrap break-words ${textClassName || ""}`}
+            >
+              {value}
+            </span>
+          ) : (
+            <span className='flex-1 text-gray-400 italic'>{placeholder}</span>
+          )}
+          <EditOutlined
+            className={`mt-0.5 shrink-0 text-gray-400 transition-opacity ${
+              value ? "opacity-0 group-hover:opacity-100" : "opacity-100"
+            }`}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <Input.TextArea
+      autoFocus
+      autoSize={{ minRows, maxRows }}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={handleSave}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault()
+          handleCancel()
+          return
+        }
+        // Enter mặc định để xuống dòng, chỉ lưu khi dùng Ctrl/Cmd + Enter
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault()
+          handleSave()
+        }
+      }}
+    />
+  )
+}
 
 const SalesInvoicesList: React.FC = () => {
   const { modal } = App.useApp()
@@ -1230,20 +1334,18 @@ const SalesInvoicesList: React.FC = () => {
                 </div>
               }
               description={
-                <Typography.Paragraph
-                  editable={{
-                    onChange: (val) =>
-                      handleUpdateInvoiceField(
-                        { warning: val },
-                        "Cập nhật lưu ý thành công",
-                      ),
-                    tooltip: "Nhấn để sửa lưu ý",
-                  }}
-                  className='mb-0'
-                >
-                  {viewingInvoice.warning ||
-                    "Chưa có lưu ý quan trọng. Nhấp vào đây để thêm..."}
-                </Typography.Paragraph>
+                <InlineNoteEditor
+                  value={viewingInvoice.warning}
+                  placeholder='Chưa có lưu ý quan trọng. Nhấp vào đây để thêm...'
+                  minRows={2}
+                  maxRows={6}
+                  onSave={(val) =>
+                    handleUpdateInvoiceField(
+                      { warning: val },
+                      "Cập nhật lưu ý thành công",
+                    )
+                  }
+                />
               }
               type='error'
               showIcon
@@ -1254,21 +1356,19 @@ const SalesInvoicesList: React.FC = () => {
               <div className='text-gray-500 text-xs font-semibold uppercase tracking-wider mb-2'>
                 Ghi chú hóa đơn
               </div>
-              <Typography.Paragraph
-                editable={{
-                  autoSize: { minRows: 4, maxRows: 8 },
-                  onChange: (val) =>
-                    handleUpdateInvoiceField(
-                      { notes: val },
-                      "Cập nhật ghi chú thành công",
-                    ),
-                  tooltip: "Nhấn để sửa ghi chú",
-                }}
-                className='mb-0 text-gray-700'
-              >
-                {viewingInvoice.notes ||
-                  "Chưa có ghi chú. Nhấp vào đây để thêm..."}
-              </Typography.Paragraph>
+              <InlineNoteEditor
+                value={viewingInvoice.notes}
+                placeholder='Chưa có ghi chú. Nhấp vào đây để thêm...'
+                minRows={4}
+                maxRows={8}
+                textClassName='text-gray-700'
+                onSave={(val) =>
+                  handleUpdateInvoiceField(
+                    { notes: val },
+                    "Cập nhật ghi chú thành công",
+                  )
+                }
+              />
             </div>
 
             {/* ✅ Section phiếu trả hàng liên kết */}
