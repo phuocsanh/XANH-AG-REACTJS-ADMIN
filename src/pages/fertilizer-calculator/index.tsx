@@ -443,7 +443,6 @@ const FertilizerCalculator: React.FC = () => {
           <Card
             bordered={false}
             className="shadow-sm h-full"
-            title="Thành phần bao phân"
             extra={
               <Space>
                 <Tag color="green">Tổng {formatKg(totalAvailable)}</Tag>
