@@ -789,7 +789,7 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
           show_price_on_web:
             (productItem as any).show_price_on_web !== undefined
               ? (productItem as any).show_price_on_web
-              : true,
+              : false, // Mặc định là "Giá liên hệ" nếu dữ liệu cũ chưa có giá trị
           web_name: (productItem as any).web_name || "",
           mechanism: productItem.mechanism || "", // Cơ chế tác động
           unit_conversions: (productItem.unit_conversions || []).map(

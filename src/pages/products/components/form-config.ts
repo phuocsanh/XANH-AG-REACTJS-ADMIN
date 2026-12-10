@@ -79,7 +79,8 @@ const productFormSchemaBase = z.object({
   has_input_invoice: z.boolean().default(true), // Bắt buộc nhập, mặc định là có hóa đơn
   taxable_quantity_stock: z.coerce.number().optional(), // Số lượng tồn khai thuế
   is_sold_on_web: z.boolean().default(false),
-  show_price_on_web: z.boolean().default(true),
+  // Mặc định là "Giá liên hệ" (không hiển thị giá trên web)
+  show_price_on_web: z.boolean().default(false),
   web_name: z.string().optional(),
   mechanism: z.string().optional(), // Cơ chế tác động
   // Trường cho danh sách thuộc tính động trên FE
@@ -242,7 +243,8 @@ export const defaultProductFormValues: ProductFormValues = {
   tax_selling_price: "0", // Giá khai thuế mặc định là 0
   taxable_quantity_stock: 0, // Mặc định là 0
   is_sold_on_web: false,
-  show_price_on_web: true,
+  // Mặc định "Giá liên hệ" khi tạo sản phẩm mới
+  show_price_on_web: false,
   web_name: "",
   mechanism: "", // Cơ chế tác động mặc định
   unit_conversions: [],
