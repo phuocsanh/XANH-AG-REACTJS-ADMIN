@@ -5,9 +5,7 @@ import {
   Card,
   Col,
   Divider,
-  InputNumber,
   Row,
-  Slider,
   Space,
   Table,
   Tag,
@@ -21,6 +19,8 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons"
 import ComboBox from "@/components/common/combo-box"
+import NumberInput from "@/components/common/number-input"
+import NumberSliderInput from "@/components/common/number-slider-input"
 import { useProductSearch } from "@/queries/product"
 import type { Product } from "@/models/product.model"
 
@@ -65,8 +65,11 @@ const nutrientLabels: Record<NutrientKey, string> = {
 }
 
 const FERTILIZER_PRODUCT_TYPE_ID = 5
-const KG_RANGE = { min: 1, max: 500 }
-const PERCENT_RANGE = { min: 1, max: 100 }
+// Khoảng giá trị cho phép NHẬP: bắt đầu từ 0 để người dùng xóa hẳn về 0 được
+const KG_RANGE = { min: 0, max: 500 }
+const PERCENT_RANGE = { min: 0, max: 100 }
+// Thanh trượt bắt đầu từ 1 để kéo là có giá trị ngay (0 chỉ nhập bằng bàn phím)
+const SLIDER_MIN = 1
 const VI_NUMBER_FORMATTER = new Intl.NumberFormat("vi-VN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -108,32 +111,6 @@ const formatViDecimal = (value: string | number | null | undefined) => {
 
   const numberValue = Number(value)
   return Number.isFinite(numberValue) ? VI_NUMBER_FORMATTER.format(numberValue) : ""
-}
-
-const parseViDecimal = (value: string | undefined): number => {
-  const normalizedValue = value
-    ?.replace(/\s/g, "")
-    .replace(/\./g, "")
-    .replace(",", ".")
-    .replace(/[^\d.-]/g, "")
-
-  const parsedValue = Number(normalizedValue)
-  return Number.isFinite(parsedValue) ? parsedValue : 0
-}
-
-const viNumberInputProps = {
-  formatter: formatViDecimal,
-  parser: parseViDecimal,
-}
-
-const getSliderValue = (value: number | null | undefined, min: number, max: number) => {
-  const numericValue = Number(value || 0)
-
-  if (!Number.isFinite(numericValue) || numericValue <= 0) {
-    return min
-  }
-
-  return Math.min(max, Math.max(min, numericValue))
 }
 
 const getAvailableKg = (ingredient: Ingredient) =>
@@ -261,17 +238,18 @@ const FertilizerCalculator: React.FC = () => {
     )
   }
 
+  // Thêm dòng phân mới lên đầu danh sách để người dùng nhập ngay dòng vừa thêm
   const addIngredient = () => {
     setIngredients((current) => [
-      ...current,
       {
-        id: `ingredient-${Date.now()}`,
+        id: `ingredient-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         name: "",
         availableKg: 0,
         n: 0,
         p: 0,
         k: 0,
       },
+      ...current,
     ])
   }
 
@@ -314,51 +292,6 @@ const FertilizerCalculator: React.FC = () => {
   const setTargetValue = (nutrient: NutrientKey, value: number | null) => {
     setTarget((current) => ({ ...current, [nutrient]: value }))
   }
-
-  const renderNumberSliderInput = ({
-    value,
-    min,
-    max,
-    unit,
-    onChange,
-  }: {
-    value: number
-    min: number
-    max: number
-    unit?: string
-    onChange: (value: number) => void
-  }) => (
-    <>
-      <InputNumber
-        min={min}
-        max={max}
-        precision={2}
-        value={value}
-        className="w-full mt-2"
-        addonAfter={unit}
-        {...viNumberInputProps}
-        onChange={(inputValue) => onChange(Number(inputValue || 0))}
-      />
-      <Slider
-        min={min}
-        max={max}
-        step={1}
-        value={getSliderValue(value, min, max)}
-        className="mt-2 mb-0"
-        onChange={(sliderValue) => onChange(sliderValue)}
-      />
-      <div className="flex justify-between text-[11px] font-semibold text-gray-400">
-        <span>
-          {min}
-          {unit ? ` ${unit}` : ""}
-        </span>
-        <span>
-          {max}
-          {unit ? ` ${unit}` : ""}
-        </span>
-      </div>
-    </>
-  )
 
   const resultRows = ingredients
     .map((ingredient) => ({
@@ -405,25 +338,27 @@ const FertilizerCalculator: React.FC = () => {
 
         <Col xs={12} sm={8} md={6} xl={4}>
           <Text strong>Kg có sẵn</Text>
-          {renderNumberSliderInput({
-            value: ingredient.availableKg,
-            min: KG_RANGE.min,
-            max: KG_RANGE.max,
-            unit: "kg",
-            onChange: (value) => updateIngredient(ingredient.id, { availableKg: value }),
-          })}
+          <NumberSliderInput
+            value={ingredient.availableKg}
+            min={KG_RANGE.min}
+            max={KG_RANGE.max}
+            sliderMin={SLIDER_MIN}
+            unit="kg"
+            onChange={(value) => updateIngredient(ingredient.id, { availableKg: Number(value ?? 0) })}
+          />
         </Col>
 
         {(["n", "p", "k"] as NutrientKey[]).map((nutrient) => (
           <Col xs={12} sm={8} md={6} xl={3} key={nutrient}>
             <Text strong>{nutrientLabels[nutrient]} %</Text>
-            {renderNumberSliderInput({
-              value: ingredient[nutrient],
-              min: PERCENT_RANGE.min,
-              max: PERCENT_RANGE.max,
-              unit: "%",
-              onChange: (value) => updateIngredient(ingredient.id, { [nutrient]: value }),
-            })}
+            <NumberSliderInput
+              value={ingredient[nutrient]}
+              min={PERCENT_RANGE.min}
+              max={PERCENT_RANGE.max}
+              sliderMin={SLIDER_MIN}
+              unit="%"
+              onChange={(value) => updateIngredient(ingredient.id, { [nutrient]: Number(value ?? 0) })}
+            />
           </Col>
         ))}
       </Row>
@@ -446,56 +381,52 @@ const FertilizerCalculator: React.FC = () => {
             <Row gutter={[12, 12]}>
               <Col xs={12}>
                 <Text strong>Số kg muốn trộn</Text>
-                <InputNumber
+                <NumberInput
                   min={0}
-                  precision={2}
+                  decimalScale={2}
                   value={totalWeight}
                   className="w-full mt-2"
                   addonAfter="kg"
-                  {...viNumberInputProps}
-                  onChange={(value) => setTotalWeight(value === null ? null : Number(value))}
+                  onChange={setTotalWeight}
                 />
               </Col>
               <Col xs={12}>
                 <Text strong>Đạm</Text>
-                <InputNumber
+                <NumberInput
                   min={0}
                   max={100}
-                  precision={2}
+                  decimalScale={2}
                   value={target.n}
                   className="w-full mt-2"
                   addonAfter="%"
                   placeholder="Bỏ trống"
-                  {...viNumberInputProps}
-                  onChange={(value) => setTargetValue("n", value === null ? null : Number(value))}
+                  onChange={(value) => setTargetValue("n", value)}
                 />
               </Col>
               <Col xs={12}>
                 <Text strong>Lân</Text>
-                <InputNumber
+                <NumberInput
                   min={0}
                   max={100}
-                  precision={2}
+                  decimalScale={2}
                   value={target.p}
                   className="w-full mt-2"
                   addonAfter="%"
                   placeholder="Bỏ trống"
-                  {...viNumberInputProps}
-                  onChange={(value) => setTargetValue("p", value === null ? null : Number(value))}
+                  onChange={(value) => setTargetValue("p", value)}
                 />
               </Col>
               <Col xs={12}>
                 <Text strong>Kali</Text>
-                <InputNumber
+                <NumberInput
                   min={0}
                   max={100}
-                  precision={2}
+                  decimalScale={2}
                   value={target.k}
                   className="w-full mt-2"
                   addonAfter="%"
                   placeholder="Bỏ trống"
-                  {...viNumberInputProps}
-                  onChange={(value) => setTargetValue("k", value === null ? null : Number(value))}
+                  onChange={(value) => setTargetValue("k", value)}
                 />
               </Col>
               <Col span={24}>
