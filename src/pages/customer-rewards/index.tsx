@@ -30,6 +30,7 @@ import FilterHeader from "@/components/common/filter-header"
 import { 
     useRewardTrackingQuery, 
     useRewardHistoryQuery,
+    useRewardHistorySummaryQuery,
     useCreateManualRewardMutation,
     useUpdateRewardHistoryMutation,
     useDeleteRewardHistoryMutation,
@@ -126,8 +127,25 @@ const CustomerRewardsPage: React.FC = () => {
     ...resetHistoryFilters
   })
 
+  // Thống kê tổng giá trị quà tích lũy theo trạng thái trao quà (áp dụng cùng bộ lọc mùa vụ)
+  const { data: accumulationSummary } = useRewardHistorySummaryQuery({
+    reward_type: 'ACCUMULATION_REWARD',
+    ...historyFilters
+  })
+
   const { data: seasonsData } = useSeasonsQuery({ limit: 100 })
-  
+
+  // Danh sách mùa vụ dùng cho bộ lọc cột "Các vụ tích lũy"
+  const seasonFilterOptions = React.useMemo(
+    () => (seasonsData?.data?.items || []).map((s) => ({ label: s.name, value: s.id })),
+    [seasonsData]
+  )
+  // Tên mùa vụ đang lọc (hiển thị gợi ý trên phần thống kê)
+  const filteredSeasonName = React.useMemo(
+    () => seasonFilterOptions.find((o) => Number(o.value) === Number(historyFilters.season_id))?.label,
+    [seasonFilterOptions, historyFilters.season_id]
+  )
+
   // Lấy customer_id từ form (khi thêm quà tri ân mới) hoặc từ khách được chọn (khi tặng từ tab tích lũy)
   const watchedCustomerId = watch('customer_id')
   const watchedSeasonId = watch('season_id')
@@ -589,7 +607,19 @@ const CustomerRewardsPage: React.FC = () => {
       render: (val: number) => val > 0 ? <Text type="success">{formatCurrency(val)}</Text> : '-'
     },
     {
-        title: "Các vụ tích lũy",
+        title: (
+            <FilterHeader
+                title="Các vụ tích lũy"
+                dataIndex="season_names"
+                value={historyFilters.season_id}
+                onChange={(val) => {
+                    setHistoryFilters(prev => ({ ...prev, season_id: val }))
+                    setHistoryPage(1)
+                }}
+                inputType="select"
+                options={seasonFilterOptions}
+            />
+        ),
         dataIndex: "season_names",
         key: "season_names",
         width: 250,
@@ -845,20 +875,51 @@ const CustomerRewardsPage: React.FC = () => {
                         </span>
                     ),
                     children: (
-                        <DataTable 
-                            data={accumulationHistoryData?.items || []}
-                            columns={historyColumns}
-                            loading={isAccumulationLoading}
-                            pagination={{
-                                current: historyPage,
-                                pageSize: pageSize,
-                                total: accumulationHistoryData?.total || 0,
-                                onChange: (page) => setHistoryPage(page)
-                            }}
-                            showSearch={false}
-                            showFilters={false}
-                            showActions={false}
-                        />
+                        <div>
+                            {/* Thống kê tổng giá trị quà tích lũy theo trạng thái trao quà (lọc theo mùa vụ) */}
+                            <div className='mb-3'>
+                                <div className='flex flex-wrap items-center justify-between gap-2 mb-2'>
+                                    <Text strong>Tổng giá trị quà tích lũy</Text>
+                                    {filteredSeasonName && (
+                                        <Tag color='green'>Đang lọc theo mùa vụ: {filteredSeasonName}</Tag>
+                                    )}
+                                </div>
+                                <div className='grid grid-cols-1 md:grid-cols-2 gap-3'>
+                                    <div className='rounded-lg border border-amber-200 bg-amber-50 px-4 py-3'>
+                                        <div className='text-xs font-semibold uppercase text-amber-700'>Chưa giao</div>
+                                        <div className='text-xl font-semibold text-amber-600'>
+                                            {formatCurrency(Number(accumulationSummary?.pending?.total_value || 0))}
+                                        </div>
+                                        <div className='text-xs text-gray-500'>
+                                            {Number(accumulationSummary?.pending?.count || 0)} phần quà chờ trao
+                                        </div>
+                                    </div>
+                                    <div className='rounded-lg border border-green-200 bg-green-50 px-4 py-3'>
+                                        <div className='text-xs font-semibold uppercase text-green-700'>Đã giao</div>
+                                        <div className='text-xl font-semibold text-green-600'>
+                                            {formatCurrency(Number(accumulationSummary?.delivered?.total_value || 0))}
+                                        </div>
+                                        <div className='text-xs text-gray-500'>
+                                            {Number(accumulationSummary?.delivered?.count || 0)} phần quà đã trao
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <DataTable 
+                                data={accumulationHistoryData?.items || []}
+                                columns={historyColumns}
+                                loading={isAccumulationLoading}
+                                pagination={{
+                                    current: historyPage,
+                                    pageSize: pageSize,
+                                    total: accumulationHistoryData?.total || 0,
+                                    onChange: (page) => setHistoryPage(page)
+                                }}
+                                showSearch={false}
+                                showFilters={false}
+                                showActions={false}
+                            />
+                        </div>
                     )
                 },
                 {

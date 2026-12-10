@@ -323,6 +323,37 @@ export const useRewardHistoryQuery = (params?: Record<string, unknown>) => {
   })
 }
 
+/** Một nhóm số liệu quà tặng theo trạng thái trao quà */
+export type RewardHistorySummaryBucket = {
+  count: number
+  total_value: number
+}
+
+/** Tổng giá trị quà tặng theo trạng thái trao quà */
+export type RewardHistorySummary = {
+  pending: RewardHistorySummaryBucket
+  delivered: RewardHistorySummaryBucket
+  cancelled: RewardHistorySummaryBucket
+  total: RewardHistorySummaryBucket
+}
+
+/**
+ * Hook thống kê tổng giá trị quà tặng theo trạng thái (chưa giao / đã giao)
+ * Dùng chung bộ lọc với danh sách lịch sử (mùa vụ, khách hàng, loại quà)
+ */
+export const useRewardHistorySummaryQuery = (params?: Record<string, unknown>) => {
+  return useQuery({
+    queryKey: ['reward-history', 'summary', params],
+    queryFn: async () => {
+      const response = await api.postRaw<RewardHistorySummary>(
+        '/customer-rewards/history/summary',
+        params || {},
+      )
+      return response
+    },
+  })
+}
+
 /**
  * Hook tạo quà tặng thủ công
  */
