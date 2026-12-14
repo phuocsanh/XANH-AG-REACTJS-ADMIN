@@ -12,6 +12,7 @@ import api from "@/utils/api"
 import { toast } from "react-toastify"
 import { useSeasonsQuery } from "@/queries/season"
 import { useProductSearch, useProductsByIdsQuery } from "@/queries/product"
+import { useRiceCrops } from "@/queries/rice-crop"
 
 import {
   Button,
@@ -388,6 +389,10 @@ const SalesInvoicesList: React.FC = () => {
   const handleFilterChange = (key: string, value: any) => {
     const newFilters = { ...filters, [key]: value }
     if (!value) delete newFilters[key]
+    // Đổi khách hàng thì bỏ ruộng đang chọn để tránh giữ bộ lọc không thuộc khách mới.
+    if (key === "customer_name" || key === "customer_phone") {
+      delete newFilters.rice_crop_id
+    }
     setFilters(newFilters)
     setCurrentPage(1)
   }
@@ -423,6 +428,29 @@ const SalesInvoicesList: React.FC = () => {
     limit: pageSize,
     ...filters,
   })
+  // Chỉ hiện lựa chọn ruộng khi bộ lọc khách hàng xác định được đúng một khách.
+  const filteredCustomerIds = React.useMemo(
+    () => Array.from(new Set(
+      (invoicesData?.data?.items || [])
+        .map((invoice) => invoice.customer_id)
+        .filter((id): id is number => Number.isInteger(id)),
+    )),
+    [invoicesData?.data?.items],
+  )
+  const selectedCustomerId = filteredCustomerIds.length === 1
+    ? filteredCustomerIds[0]
+    : undefined
+  const { data: customerRiceCrops } = useRiceCrops(
+    { page: 1, limit: 100, customer_id: selectedCustomerId },
+    { enabled: Boolean(selectedCustomerId) },
+  )
+  const riceCropFilterOptions = React.useMemo(
+    () => (customerRiceCrops?.data?.items || []).map((crop) => ({
+      text: crop.field_name,
+      value: crop.id,
+    })),
+    [customerRiceCrops?.data?.items],
+  )
   const addPaymentMutation = useAddPaymentMutation()
   const deleteInvoiceMutation = useDeleteSalesInvoiceMutation()
   const cancelInvoiceMutation = useCancelSalesInvoiceMutation()
@@ -849,10 +877,7 @@ const SalesInvoicesList: React.FC = () => {
       dataIndex: "rice_crop_id",
       title: "Ruộng lúa",
       width: 150,
-      filters: [
-        { text: "Có liên kết Ruộng lúa", value: "has_crop" },
-        { text: "Chưa liên kết Ruộng lúa", value: "no_crop" },
-      ],
+      filters: riceCropFilterOptions,
       filteredValue: filters.rice_crop_id ? [filters.rice_crop_id] : null,
       filterMultiple: false,
       render: (value: any, record: ExtendedSalesInvoice) => {

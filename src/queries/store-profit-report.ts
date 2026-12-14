@@ -36,6 +36,12 @@ export type TaxRevenueCutoverDateSetting = {
   cutover_date: string
 }
 
+type SyncTaxableDataV2Result = {
+  productsUpdated?: number
+  salesItemsUpdated?: number
+  failedProductIds?: number[]
+}
+
 // ==================== QUERIES ====================
 
 /**
@@ -277,8 +283,18 @@ export const useSyncTaxableDataV2Mutation = () => {
       return response.data;
     },
     onSuccess: (response: any) => {
-      const data = response.data || response;
-      message.success(`Đồng bộ xong: ${data.productsUpdated || 0} sản phẩm, ${data.salesItemsUpdated || 0} item bán hàng.`);
+      const data: SyncTaxableDataV2Result = response.data?.data || response.data || response;
+      const failedProductIds = data.failedProductIds || [];
+      if (failedProductIds.length > 0) {
+        const failedIds = failedProductIds.slice(0, 10).map((id) => `#${id}`).join(', ');
+        const remainingCount = failedProductIds.length - 10;
+        message.warning(
+          `Đồng bộ xong ${data.productsUpdated || 0} sản phẩm; ${failedProductIds.length} sản phẩm lỗi (${failedIds}${remainingCount > 0 ? ` và ${remainingCount} sản phẩm khác` : ''}). Có thể chạy lại đồng bộ để thử lại.`,
+          10,
+        );
+      } else {
+        message.success(`Đồng bộ xong: ${data.productsUpdated || 0} sản phẩm, ${data.salesItemsUpdated || 0} item bán hàng.`);
+      }
       queryClient.invalidateQueries({ queryKey: storeProfitReportKeys.all });
     },
     onError: (error: any) => {
