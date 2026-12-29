@@ -2,6 +2,7 @@ import React from "react"
 import { Routes, Route } from "react-router-dom"
 import ProductsList from "./products-list"
 import ProductFormPage from "./product-form-page"
+import ProductBOMPage from "./product-bom-page"
 
 /**
  * Component chính quản lý routing cho module Products
@@ -18,6 +19,9 @@ const Products: React.FC = () => {
 
       {/* Trang chỉnh sửa sản phẩm */}
       <Route path='edit/:id' element={<ProductFormPage />} />
+
+      {/* Trang khai báo công thức phối trộn riêng */}
+      <Route path='bom' element={<ProductBOMPage />} />
     </Routes>
   )
 }

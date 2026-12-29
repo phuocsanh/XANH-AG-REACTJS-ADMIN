@@ -959,6 +959,19 @@ const Sidebar: React.FC = () => {
                       </Link>
                     </li>
                   )}
+                  {hasPermission(userInfo, "product:manage") && (
+                    <li className='mb-2'>
+                      <Link to='/products/bom'>
+                        <Button
+                          className={`w-full !justify-start !text-left ${
+                            location.pathname === "/products/bom" ? "active" : ""
+                          }`}
+                        >
+                          Công thức phối trộn
+                        </Button>
+                      </Link>
+                    </li>
+                  )}
                   <li className='-mb-8 mt-2'>
                     <Link to='/product-comparison'>
                       <Button

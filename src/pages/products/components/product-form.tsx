@@ -87,7 +87,6 @@ import {
   usePreviewProductRewardSync,
 } from "@/queries/product"
 import ProductUnitConversionTable from "./ProductUnitConversionTable"
-import ProductBOMTable from "./ProductBOMTable"
 import EmojiPicker, { EmojiClickData } from "emoji-picker-react"
 
 interface ProductFormPagedResponse<T> {
@@ -1103,7 +1102,6 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
         web_name: convertedValues.web_name,
         mechanism: mechanism || "",
         unit_conversions: sanitizedUnitConversions,
-        components: values.components || [],
       }
 
       const inventoryManagedData = {
@@ -2037,10 +2035,6 @@ const ProductForm: React.FC<ProductFormProps> = (props) => {
                           uploadType={UPLOAD_TYPES.PRODUCT}
                           className='w-full'
                         />
-                      </div>
-
-                      <div className='w-full'>
-                        <ProductBOMTable control={control} />
                       </div>
 
                       {renderProductAttributes()}

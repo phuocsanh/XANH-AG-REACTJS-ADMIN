@@ -107,6 +107,7 @@ interface SearchProductsParams {
   limit: number
   search?: string
   type_id?: number
+  has_bom?: boolean
 }
 
 // Hàm search sản phẩm mới với phân trang đúng
@@ -115,6 +116,7 @@ export const searchProductsApi = async ({
   limit,
   search = "",
   type_id,
+  has_bom,
 }: SearchProductsParams): Promise<ProductSearchResponse> => {
   try {
     // Log để debug
@@ -133,6 +135,9 @@ export const searchProductsApi = async ({
     }
     if (type_id) {
       searchDto.type_id = type_id
+    }
+    if (has_bom !== undefined) {
+      searchDto.has_bom = has_bom
     }
 
     // Gọi API POST /products/search với đúng format
@@ -277,7 +282,7 @@ export const useProductSearch = (
   searchTerm: string = "",
   limit: number = 20,
   enabled: boolean = true,
-  filters?: Pick<SearchProductsParams, "type_id">
+  filters?: Pick<SearchProductsParams, "type_id" | "has_bom">
 ) => {
   return useInfiniteQuery<ProductSearchResponse, Error>({
     queryKey: productKeys.search(searchTerm, filters),
