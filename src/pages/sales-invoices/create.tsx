@@ -667,8 +667,8 @@ const CreateSalesInvoice = () => {
 
       antMessage.info(
         getValues('season_id')
-          ? 'Đã giữ nguyên mùa vụ. Vui lòng chọn Ruộng lúa cho khách hàng này'
-          : 'Vui lòng chọn Mùa vụ và Ruộng lúa cho khách hàng này',
+          ? 'Đã giữ nguyên mùa vụ. Ruộng lúa có thể chọn nếu cần'
+          : 'Vui lòng chọn Mùa vụ. Ruộng lúa có thể bỏ trống',
       );
     } else {
       // Khách vãng lai
@@ -930,14 +930,10 @@ Chỉ trả về nội dung cảnh báo hoặc "OK", không thêm giải thích.
   };
 
   const onSubmit = (data: SalesInvoiceFormData) => {
-    // ✨ Validation: Nếu có khách hàng từ hệ thống, bắt buộc phải có season_id và rice_crop_id
+    // Khách hàng hệ thống vẫn cần mùa vụ; ruộng lúa chỉ dùng để gắn hóa đơn vào một mảnh cụ thể.
     if (data.customer_id) {
       if (!data.season_id) {
         antMessage.error('Vui lòng chọn Mùa vụ cho khách hàng này');
-        return;
-      }
-      if (!data.rice_crop_id) {
-        antMessage.error('Vui lòng chọn Ruộng lúa cho khách hàng này');
         return;
       }
     }
@@ -1594,7 +1590,7 @@ ${productInfo}`;
         <TabPanel value={currentTab} index={0}>
           {Object.keys(errors).length > 0 && (
             <Alert severity="error" sx={{ mb: 3 }}>
-              Vui lòng kiểm tra lại các thông tin còn thiếu hoặc sai định dạng trong hóa đơn (Tên khách hàng, SĐT, Ruộng lúa, Sản phẩm...).
+              Vui lòng kiểm tra lại các thông tin còn thiếu hoặc sai định dạng trong hóa đơn (Tên khách hàng, SĐT, Mùa vụ, Sản phẩm...).
             </Alert>
           )}
           <Grid container spacing={3}>

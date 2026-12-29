@@ -50,15 +50,6 @@ export const salesInvoiceSchema = z.object({
   items: z.array(salesInvoiceItemSchema).min(1, 'Phải có ít nhất 1 sản phẩm'),
   status: z.enum(['draft', 'confirmed', 'paid']).optional(),
   sale_date: z.string().optional(),
-}).refine((data) => {
-  // Nếu có customer_id (khách hàng từ hệ thống), bắt buộc phải có rice_crop_id
-  if (data.customer_id && !data.rice_crop_id) {
-    return false;
-  }
-  return true;
-}, {
-  message: 'Vui lòng chọn Ruộng lúa cho khách hàng này',
-  path: ['rice_crop_id'], // Lỗi sẽ hiển thị ở field rice_crop_id
 });
 
 export type SalesInvoiceItemFormData = z.infer<typeof salesInvoiceItemSchema>;

@@ -64,7 +64,7 @@ export const InvoiceInfoSection = React.memo<InvoiceInfoSectionProps>(({
           showSearch
         />
 
-        {/* Chọn Ruộng lúa - BẮT BUỘC khi đã chọn khách hàng */}
+        {/* Ruộng lúa tùy chọn; hóa đơn vẫn tạo được nếu khách chưa gắn với ruộng cụ thể. */}
         {selectedCustomer && (
           <Box sx={{ mt: 2 }}>
             {!hasSelectedSeason ? (
@@ -80,15 +80,14 @@ export const InvoiceInfoSection = React.memo<InvoiceInfoSectionProps>(({
               </Box>
             ) : isRiceCropsError ? (
               <Alert severity="error">
-                Không tải được danh sách ruộng lúa. Vui lòng thử lại.
+                Không tải được danh sách ruộng lúa. Bạn vẫn có thể tiếp tục nếu không cần gắn ruộng.
               </Alert>
             ) : customerRiceCrops?.data?.items && customerRiceCrops.data.items.length > 0 ? (
               <FormComboBox
                 name="rice_crop_id"
                 control={control}
-                label="Ruộng lúa"
+                label="Ruộng lúa (tùy chọn)"
                 placeholder="Chọn ruộng lúa"
-                required
                 options={customerRiceCrops.data.items.map((crop: RiceCrop) => ({
                   value: crop.id,
                   label: `${crop.field_name} - ${crop.rice_variety} (${new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(crop.field_area))} m²)`
@@ -100,8 +99,8 @@ export const InvoiceInfoSection = React.memo<InvoiceInfoSectionProps>(({
                 showSearch
               />
             ) : (
-              <Alert severity="warning">
-                Khách hàng này chưa có Ruộng lúa nào trong mùa vụ này.
+              <Alert severity="info">
+                Khách hàng chưa có ruộng lúa trong mùa vụ này; vẫn có thể tạo hóa đơn.
               </Alert>
             )}
           </Box>
