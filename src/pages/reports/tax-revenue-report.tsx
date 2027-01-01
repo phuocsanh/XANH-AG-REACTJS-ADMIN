@@ -38,10 +38,11 @@ const { Title, Text } = Typography;
  * Trang khai thuế theo ngày nhập
  */
 const TaxRevenueReportPage: React.FC = () => {
+  const currentYearStart = dayjs().startOf('year');
   const defaultCutoverDate = '2026-01-01';
-  // Mặc định xem báo cáo từ ngày cutover ban đầu
+  // Mặc định xem báo cáo từ ngày đầu tiên của năm hiện tại
   const [dates, setDates] = useState<[Dayjs | null, Dayjs | null]>([
-    dayjs('2026-01-01'),
+    currentYearStart,
     dayjs(),
   ]);
   const [cutoverDateInput, setCutoverDateInput] = useState<Dayjs | null>(dayjs(defaultCutoverDate));
@@ -71,7 +72,7 @@ const TaxRevenueReportPage: React.FC = () => {
     }
   }, [cutoverSetting?.cutover_date]);
 
-  const startDate = dates[0]?.format('YYYY-MM-DD') || '2026-01-01';
+  const startDate = dates[0]?.format('YYYY-MM-DD') || currentYearStart.format('YYYY-MM-DD');
   const endDate = dates[1]?.format('YYYY-MM-DD') || dayjs().format('YYYY-MM-DD');
   const cutoverDate = cutoverSetting?.cutover_date || cutoverDateInput?.format('YYYY-MM-DD') || defaultCutoverDate;
   const isCutoverDateDirty = cutoverDateInput?.format('YYYY-MM-DD') !== cutoverDate;
