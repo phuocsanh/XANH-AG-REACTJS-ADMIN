@@ -48,6 +48,7 @@ const TaxRevenueReportPage: React.FC = () => {
   const [taxableFilter, setTaxableFilter] = useState<'all' | 'yes' | 'no'>('yes');
   const [sortBy, setSortBy] = useState<string>('sale_date');
   const [sortOrder, setSortOrder] = useState<'ASC' | 'DESC'>('DESC');
+  const [dailySortOrder, setDailySortOrder] = useState<'ASC' | 'DESC'>('DESC');
 
   const {
     data: cutoverSetting,
@@ -115,7 +116,9 @@ const TaxRevenueReportPage: React.FC = () => {
       totals[date].total += dailyAmount;
       return totals;
     }, {}),
-  ).sort((a, b) => b.date.localeCompare(a.date));
+  ).sort((a, b) => dailySortOrder === 'DESC'
+    ? b.date.localeCompare(a.date)
+    : a.date.localeCompare(b.date));
 
   const { mutate: syncTaxableData, isPending: isSyncing } = useSyncTaxableDataV2Mutation();
 
@@ -456,40 +459,48 @@ const TaxRevenueReportPage: React.FC = () => {
                   children: (
                     <>
                       <div className="flex justify-end mt-4">
-                        <ExportExcelButton
-                          label="Xuất Excel doanh thu ngày"
-                          fileName={`Doanh-thu-theo-ngay-${startDate}-den-${endDate}`}
-                          sheetName="Doanh thu theo ngày"
-                          data={[
-                            ...dailyRevenue,
-                            {
-                              isSummary: true,
-                              total: dailyRevenue.reduce((sum, row) => sum + row.total, 0),
-                            },
-                          ]}
-                          columns={[
-                            {
-                              key: 'date',
-                              header: 'Ngày bán',
-                              value: (record) => record.isSummary ? '' : record.date,
-                              excelType: 'date',
-                              minWidth: 14,
-                            },
-                            {
-                              key: 'description',
-                              header: 'Mô tả',
-                              value: (record) => record.isSummary ? 'TỔNG CỘNG' : 'Doanh thu bán hàng',
-                              minWidth: 24,
-                            },
-                            {
-                              key: 'total',
-                              header: 'Doanh thu bán hàng',
-                              value: (record) => record.total,
-                              excelType: 'currency',
-                              minWidth: 22,
-                            },
-                          ]}
-                        />
+                        <Space>
+                          <Button
+                            aria-label={dailySortOrder === 'DESC' ? 'Sắp xếp ngày bán tăng dần' : 'Sắp xếp ngày bán giảm dần'}
+                            title={dailySortOrder === 'DESC' ? 'Sắp xếp ngày bán tăng dần' : 'Sắp xếp ngày bán giảm dần'}
+                            icon={dailySortOrder === 'DESC' ? <ArrowDownOutlined /> : <ArrowUpOutlined />}
+                            onClick={() => setDailySortOrder(dailySortOrder === 'ASC' ? 'DESC' : 'ASC')}
+                          />
+                          <ExportExcelButton
+                            label="Xuất Excel doanh thu ngày"
+                            fileName={`Doanh-thu-theo-ngay-${startDate}-den-${endDate}`}
+                            sheetName="Doanh thu theo ngày"
+                            data={[
+                              ...dailyRevenue,
+                              {
+                                isSummary: true,
+                                total: dailyRevenue.reduce((sum, row) => sum + row.total, 0),
+                              },
+                            ]}
+                            columns={[
+                              {
+                                key: 'date',
+                                header: 'Ngày bán',
+                                value: (record) => record.isSummary ? '' : record.date,
+                                excelType: 'date',
+                                minWidth: 14,
+                              },
+                              {
+                                key: 'description',
+                                header: 'Mô tả',
+                                value: (record) => record.isSummary ? 'TỔNG CỘNG' : 'Doanh thu bán hàng',
+                                minWidth: 24,
+                              },
+                              {
+                                key: 'total',
+                                header: 'Doanh thu bán hàng',
+                                value: (record) => record.total,
+                                excelType: 'currency',
+                                minWidth: 22,
+                              },
+                            ]}
+                          />
+                        </Space>
                       </div>
                       <Table
                         className="mt-4"
